@@ -53,7 +53,7 @@ Q.register({ id, name, stateful, keygen(opts), sign(secret, msg), verify(publicK
 
 ## QS-HASH-1, and its one hard rule
 
-Public key 65 bytes, signature 2,436 bytes at height 8. Measured on this machine: about 0.4 s to make a key,
+Public key 65 bytes, signature 2,436 bytes at height 8. Measured on this machine: about 1.5 s to make a hybrid key,
 a few milliseconds to sign or verify.
 
 **It is stateful.** A key signs 2^height messages, each with its own leaf, and **a leaf used twice gives the key
