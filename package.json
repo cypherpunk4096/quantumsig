@@ -1,0 +1,10 @@
+{
+  "name": "quantumsig",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Signatures that can change scheme without changing shape: an envelope, a registry, a hash-based scheme. No dependencies.",
+  "license": "GPL-3.0-or-later",
+  "main": "quantumsig.js",
+  "scripts": { "test": "node --test test/*.test.mjs" }
+}
