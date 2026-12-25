@@ -7,6 +7,10 @@ The signatures every chain and every Arweave bundler checks today (RSA, ECDSA, E
 computer. Nothing here changes what those networks check. quantumsig is the signature we carry **beside** theirs,
 checked by our own tools: a publish, a record or a login can hold proof that survives the classical schemes.
 
+**qsig** is its short name where it is used: `qsig.js`, the `qsig.json` beside a publish, the tick box in the
+OVERLORD Names minter. All of it explained, with the format and how to check one yourself:
+[docs/QSIG.md](docs/QSIG.md).
+
 ## What is here
 
 | file | what |
