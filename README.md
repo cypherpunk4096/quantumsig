@@ -11,11 +11,12 @@ checked by our own tools: a publish, a record or a login can hold proof that sur
 
 | file | what |
 |---|---|
-| `quantumsig.js` | the envelope, the registry of schemes, `keygen` · `sign` · `verify` · `describe` · `fingerprint` |
+| `quantumsig.js` | the envelope, the registry of schemes, `keygen` · `sign` · `verify` · `describe` · `fingerprint`, the key file (`exportSecret` · `importSecret`) and the counters (`left` · `counters` · `advance`) |
 | `schemes/hash1.js` | **QS-HASH-1**: a hash-based signature (Winternitz one-time keys under a Merkle tree). Rests on SHA-256 alone |
 | `schemes/ed25519.js` | Ed25519 through the platform's WebCrypto: the classical half of a hybrid |
 | `sha256.js` | SHA-256, synchronous, checked against the platform's own |
-| `test/` | `npm test` (Node 20 or later): 9 tests |
+| `dist/qsig.js` | the module in one file, made by `tools/bundle.py`. It is a module: load it with `type="module"` |
+| `test/` | `npm test` (Node 20 or later): 18 tests |
 
 ```js
 import * as Q from './quantumsig.js';
@@ -61,7 +62,26 @@ away**. `sign()` moves the counter before it returns; store the secret's new sta
 and never restore an older copy (no backups that roll back, no two machines on one key).
 
 It is the textbook construction in our own encoding. It does **not** claim to be XMSS (RFC 8391) or SLH-DSA
-(FIPS 205), does not interoperate with them, and has no published test vectors but its own tests.
+(FIPS 205) and does not interoperate with them. Its format is pinned by one fixed key and signature in the tests,
+which a second implementation written from the format (Python, 2026-12-24) reproduced byte for byte. That shows
+the encoding is what it says, not that the scheme is secure.
+
+**It suits one writer that signs seldom** (a publisher, a minter). It does not suit logins or anything signed from
+more than one place: the stateless scheme (SLH-DSA) is the one for those, and it is not written yet.
+
+## The key file and the counter
+
+```js
+const file = await Q.exportSecret(key.secret);         // text; it holds the secrets in the clear: encrypt it yourself
+const key2 = await Q.importSecret(file, { atLeast: { 'QS-HASH-1': 12 } });   // never below what is known to be used
+Q.left(key2);                                           // signatures left
+Q.advance(key2, await Q.counters(publicKey, message, signature, context));   // move past a published signature
+```
+
+- A key file whose counter is missing or is not a whole number in range is **refused**, and such a key will not sign.
+- A key file must match its own public key, part by part.
+- `counters()` verifies the signature before it reports anything: a forged envelope can name any counter.
+- A counter only moves up, and never past the key's end.
 
 ## What is not done
 
@@ -69,7 +89,8 @@ It is the textbook construction in our own encoding. It does **not** claim to be
 - No stateless scheme (SLH-DSA) and no lattice scheme (ML-DSA): the ids are kept for them.
 - No on-chain verifier, and no place it is used yet. Intended first uses: a signature beside an Arweave publish
   from the overlord minter, and the signature surface of contracts that take `bytes`.
-- Secrets are plain objects in memory. Keeping them is the caller's work.
+- Secrets are plain objects in memory, and the key file is clear text. Encrypting and keeping them is the caller's work.
+- `fingerprint` is a label, not a proof: 16 bytes can be collided on purpose. Compare whole key sets to trust one.
 
 ## cypherpunk4096
 

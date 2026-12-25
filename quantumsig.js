@@ -30,6 +30,8 @@ export function register(s) {
   for (const f of ['keygen', 'sign', 'verify']) if (typeof s[f] !== 'function') throw new Error('A scheme needs ' + f + '()');
   if (!Number.isInteger(s.id) || s.id < 1 || s.id > 0xffff) throw new Error('A scheme id is 1 to 65535');
   if (schemes.has(s.id) && schemes.get(s.id) !== s) throw new Error('Scheme id ' + s.id + ' is taken by ' + schemes.get(s.id).name);
+  if (typeof s.name !== 'string' || !s.name) throw new Error('A scheme needs a name');
+  for (const o of schemes.values()) if (o !== s && o.name === s.name) throw new Error('The name ' + s.name + ' is taken by scheme id ' + o.id);
   if (RESERVED[s.id] && !RESERVED[s.id].startsWith(s.name)) throw new Error('Scheme id ' + s.id + ' is kept for ' + RESERVED[s.id]);
   schemes.set(s.id, s); return s;
 }
@@ -98,11 +100,49 @@ export async function verify(publicKey, message, signature, context = '', opts =
   }
   return true;
 }
+/** The whole secret as text, to keep in a file, and back. It carries each stateful part's counter: with such a
+ *  part, save it again after EVERY signature, before the signature leaves, and never go back to an older copy.
+ *  opts.atLeast { scheme name: n }: on the way back, a stateful part's counter is moved up to n if it is lower
+ *  (what is known to have been signed already, e.g. from what is published). It is never moved down. */
+export async function exportSecret(secret) {
+  const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join(''), parts = [];
+  for (const p of secret.parts) { const s = schemes.get(p.id); if (!s.exportSecret) throw new Error(s.name + ' cannot be written out'); parts.push({ id: p.id, name: s.name, secret: await s.exportSecret(p.secret) }); }
+  return JSON.stringify({ qsig: VERSION, publicKey: hex(secret.publicKey), fingerprint: fingerprint(secret.publicKey), parts });
+}
+export async function importSecret(text, opts = {}) {
+  const j = JSON.parse(text); if (!j || j.qsig !== VERSION || !Array.isArray(j.parts) || typeof j.publicKey !== 'string' || !/^([0-9a-f]{2})+$/.test(j.publicKey)) throw new Error('Not a qsig key file');
+  const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+  const publicKey = Uint8Array.from(j.publicKey.match(/../g).map((x) => parseInt(x, 16))), keys = unpack(PUB, publicKey), parts = [];
+  if (keys.length !== j.parts.length) throw new Error('The key file does not match its public key');
+  for (let i = 0; i < j.parts.length; i++) {
+    const s = schemes.get(j.parts[i].id); if (!s || !s.importSecret || keys[i].id !== s.id) throw new Error('The key file names a scheme that is not known here');
+    const secret = await s.importSecret(j.parts[i].secret), least = (opts.atLeast ?? {})[s.name];
+    if (!s.publicOf || !same(await s.publicOf(secret), keys[i].bytes)) throw new Error('The key file does not match its public key');
+    if (s.stateful && least !== undefined) s.moveTo(secret, least);
+    parts.push({ id: s.id, secret });
+  }
+  return { publicKey, parts };
+}
+/** The counters a signature used, by scheme name: { 'QS-HASH-1': 4 }. Stateless parts are left out.
+ *  The signature is VERIFIED first and refused if it is not good: a forged envelope could name any counter, and
+ *  moving a key past a forged counter would spend the key. */
+export async function counters(publicKey, message, signature, context = '') {
+  if (await verify(publicKey, message, signature, context) !== true) throw new Error('The signature is not good; its counters are not to be believed');
+  const out = {}; for (const p of unpack(SIG, signature)) { const s = schemes.get(p.id); if (s && s.stateful && s.counterOf) out[s.name] = s.counterOf(p.bytes); } return out;
+}
+/** Move a key past counters known to be used (from counters() of what it has published). Never moves one down,
+ *  never past the key's end. */
+export function advance(secret, used) {
+  for (const p of secret.parts) { const s = schemes.get(p.id), n = used[s.name]; if (s.stateful && n !== undefined) s.moveTo(p.secret, n + 1); }
+}
+/** How many signatures a key has left: the least over its stateful parts, or Infinity. */
+export function left(secret) { let n = Infinity; for (const p of secret.parts) { const s = schemes.get(p.id); if (s.stateful && s.left) n = Math.min(n, s.left(p.secret)); } return n; }
 /** What a key set or an envelope holds: [{ id, name, bytes }]. For showing, not for trusting. */
 export function describe(bytes) {
   const magic = bytes[1] === 0x53 ? SIG : PUB;   // "QSIG" or "QPUB"
   return unpack(magic, bytes).map((p) => ({ id: p.id, name: (schemes.get(p.id) ?? {}).name ?? RESERVED[p.id] ?? 'unknown', bytes: p.bytes.length }));
 }
-/** A short name for a key set: the first 16 bytes of its SHA-256, in hex. */
+/** A short name for a key set: the first 16 bytes of its SHA-256, in hex. For showing and for finding a key, not
+ *  for trusting: 16 bytes can be collided on purpose with about 2^64 work. Compare whole key sets to trust one. */
 export const fingerprint = (publicKey) => [...sha256(publicKey).subarray(0, 16)].map((x) => x.toString(16).padStart(2, '0')).join('');
 export { sha256 };
