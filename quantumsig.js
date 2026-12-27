@@ -23,7 +23,7 @@ const enc = new TextEncoder(), SIG = enc.encode('QSIG'), PUB = enc.encode('QPUB'
 const schemes = new Map();
 
 /** Ids kept for schemes not written yet, so they are never given to anything else. */
-export const RESERVED = { 0x0201: 'ML-DSA-44 (FIPS 204)', 0x0202: 'ML-DSA-65 (FIPS 204)', 0x0203: 'ML-DSA-87 (FIPS 204)', 0x0301: 'SLH-DSA-SHA2-128s (FIPS 205)', 0x0401: 'Falcon-1024' };
+export const RESERVED = { 0x0002: 'secp256k1-wallet', 0x0201: 'ML-DSA-44 (FIPS 204)', 0x0202: 'ML-DSA-65 (FIPS 204)', 0x0203: 'ML-DSA-87 (FIPS 204)', 0x0301: 'SLH-DSA-SHA2-128s (FIPS 205)', 0x0401: 'Falcon-1024' };
 
 /** Add a scheme: { id (1..65535), name, stateful, keygen(opts), sign(secret, msg), verify(publicKey, msg, sig) }. */
 export function register(s) {

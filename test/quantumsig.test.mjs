@@ -168,6 +168,10 @@ test('a key file must match its public key', async () => {
   await assert.rejects(() => Q.importSecret(JSON.stringify({ ...fa, parts: [fa.parts[0], { ...fa.parts[1], secret: JSON.stringify(lost) }] })), /no sound counter/);
 });
 
+test('registry: 0x0002 is kept for the wallet scheme', () => {
+  const of = (name) => ({ id: 0x0002, name, keygen() {}, sign() {}, verify() {} });
+  assert.throws(() => Q.register(of('something else')), /kept for secp256k1-wallet/);
+});
 test('registry: a name is held by one scheme', () => {
   assert.throws(() => Q.register({ id: 0x7002, name: 'Ed25519', keygen() {}, sign() {}, verify() {} }), /name Ed25519 is taken/);
 });
