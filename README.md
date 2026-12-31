@@ -51,7 +51,7 @@ Q.register({ id, name, stateful, keygen(opts), sign(secret, msg), verify(publicK
 | id | scheme | state |
 |---|---|---|
 | `0x0001` | Ed25519 | here (classical) |
-| `0x0002` | secp256k1-wallet: an Ethereum wallet's `personal_sign` over SHA-256 of the bound bytes | kept: written in PrivateMap/zk-oracle, taken with `register()` (classical) |
+| `0x0002` | secp256k1-wallet: an Ethereum wallet's `personal_sign` over SHA-256 of the bound bytes | kept: written in a repository that is not public yet, taken with `register()` (classical) |
 | `0x0101` | QS-HASH-1 | here |
 | `0x0201`–`0x0203` | ML-DSA-44 / 65 / 87 (FIPS 204) | id kept, not written |
 | `0x0301` | SLH-DSA-SHA2-128s (FIPS 205) | id kept, not written |
